@@ -72,7 +72,25 @@ jobs:
 
     steps:
       - name: Checkout
+        id: checkout
+        continue-on-error: true
         uses: actions/checkout@v4
+
+      # actions/checkout does not handle SHA-256 object-format repositories
+      # (this repo was created with object-format=sha256), while plain git
+      # on the runner can clone them. Fall back to a manual clone.
+      - name: Checkout fallback (git clone)
+        if: steps.checkout.outcome != 'success'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "actions/checkout failed; cloning with git instead"
+          cd "$GITHUB_WORKSPACE"
+          find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          git clone --depth 1 --branch "${GITHUB_REF_NAME}" \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git log --oneline -3
 
       - name: Compute build cache key
         id: cache-meta
