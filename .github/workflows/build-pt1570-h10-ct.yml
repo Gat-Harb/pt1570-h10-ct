@@ -71,20 +71,11 @@ jobs:
       stamp: ${{ steps.collect.outputs.stamp }}
 
     steps:
-      - name: Checkout
-        id: checkout
-        continue-on-error: true
-        uses: actions/checkout@v4
-
-      # actions/checkout does not handle SHA-256 object-format repositories
-      # (this repo was created with object-format=sha256), while plain git
-      # on the runner can clone them. Fall back to a manual clone.
-      - name: Checkout fallback (git clone)
-        if: steps.checkout.outcome != 'success'
+      # 本仓库是 SHA-256 对象格式，actions/checkout 不支持，直接用 git clone。
+      - name: Checkout (git clone)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "actions/checkout failed; cloning with git instead"
           cd "$GITHUB_WORKSPACE"
           find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
           git clone --depth 1 --branch "${GITHUB_REF_NAME}" \
@@ -209,10 +200,32 @@ jobs:
       - name: Compile firmware
         run: |
           [ -x staging_dir/host/bin/ccache ] && staging_dir/host/bin/ccache -z || true
-          make -j"$(nproc)" || make -j1 V=s
+          make -j"$(nproc)" 2>&1 | tee build.log || {
+            echo "parallel build failed, retrying with -j1 V=s to show the real error" >&2
+            make -j1 V=s 2>&1 | tee -a build.log
+            exit 1
+          }
+
+      # 失败时把构建日志推到 ci-logs 分支，便于从公开仓库直接读取排错。
+      - name: Publish build log on failure
+        if: failure()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -f build.log ] || { echo "no build.log"; exit 0; }
+          LOGDIR="$RUNNER_TEMP/ci-logs"
+          rm -rf "$LOGDIR" && mkdir -p "$LOGDIR"
+          tail -c 800000 build.log > "$LOGDIR/build.log"
+          cd "$LOGDIR"
+          git init -q --object-format=sha256 -b ci-logs
+          git add build.log
+          git -c user.name="ci" -c user.email="ci@users.noreply.github.com" \
+            commit -qm "ci: build log run ${GITHUB_RUN_ID}"
+          git push -f \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs
 
       - name: Save build cache
-        if: success() && (github.event.inputs.cache_mode || '使用缓存') != '不使用缓存' && steps.cache-restore.outputs.cache-hit != 'true'
+        if: always() && (github.event.inputs.cache_mode || '使用缓存') != '不使用缓存' && steps.cache-restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
