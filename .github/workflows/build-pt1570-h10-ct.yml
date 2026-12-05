@@ -198,31 +198,18 @@ jobs:
           [ -x staging_dir/host/bin/ccache ] && staging_dir/host/bin/ccache -C || true
 
       - name: Compile firmware
+        shell: bash
         run: |
+          set -o pipefail
           [ -x staging_dir/host/bin/ccache ] && staging_dir/host/bin/ccache -z || true
           make -j"$(nproc)" 2>&1 | tee build.log || {
-            echo "parallel build failed, retrying with -j1 V=s to show the real error" >&2
-            make -j1 V=s 2>&1 | tee -a build.log
+            echo "=== 构建失败，从 build.log 提取的错误上下文 ===" >&2
+            grep -nE "Error [0-9]+|error:|No rule to make target|is missing|No space left|undefined reference|\*\*\*" \
+              build.log | tail -80 >&2 || true
+            echo "=== build.log 末尾 250 行 ===" >&2
+            tail -250 build.log >&2
             exit 1
           }
-
-      # 失败时把构建日志推到 ci-logs 分支，便于从公开仓库直接读取排错。
-      - name: Publish build log on failure
-        if: failure()
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          [ -f build.log ] || { echo "no build.log"; exit 0; }
-          LOGDIR="$RUNNER_TEMP/ci-logs"
-          rm -rf "$LOGDIR" && mkdir -p "$LOGDIR"
-          tail -c 800000 build.log > "$LOGDIR/build.log"
-          cd "$LOGDIR"
-          git init -q --object-format=sha256 -b ci-logs
-          git add build.log
-          git -c user.name="ci" -c user.email="ci@users.noreply.github.com" \
-            commit -qm "ci: build log run ${GITHUB_RUN_ID}"
-          git push -f \
-            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs
 
       - name: Save build cache
         if: always() && (github.event.inputs.cache_mode || '使用缓存') != '不使用缓存' && steps.cache-restore.outputs.cache-hit != 'true'
@@ -241,8 +228,19 @@ jobs:
 
       - name: Collect firmware
         id: collect
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p output
+          if [ ! -d bin/targets/rtl9617c/generic ]; then
+            echo "ERROR: bin/targets/rtl9617c/generic 不存在 —— 镜像阶段没有产出任何文件" >&2
+            echo "=== bin 目录结构（用于判断编译停在哪一步） ===" >&2
+            find bin -maxdepth 4 2>/dev/null | head -60 >&2 || true
+            echo "=== build.log 末尾 200 行 ===" >&2
+            tail -200 build.log 2>/dev/null >&2 || true
+            exit 1
+          fi
+          shopt -s nullglob
           find bin/targets/rtl9617c/generic/ -maxdepth 1 -type f \
             \( -name '*youhua_pt1570_h10_ct_2p5g*sysupgrade.itb' -o \
                -name '*youhua_pt1570_h10_ct_2p5g*recovery.itb' -o \
@@ -288,6 +286,31 @@ jobs:
             --title "ImmortalWrt PT1570-H10-CT 2.5G (${TAG})" \
             --notes "自动构建：${GITHUB_SHA}" \
             --latest
+
+      # 失败时把构建日志推到 ci-logs 分支（公开可读，无需登录即可 curl）。
+      - name: Publish build log on failure
+        if: failure()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -f build.log ]; then
+            echo "no build.log to publish (失败发生在编译步骤之前)"
+            exit 0
+          fi
+          LOGDIR="$RUNNER_TEMP/ci-logs"
+          rm -rf "$LOGDIR" && mkdir -p "$LOGDIR"
+          tail -c 2000000 build.log > "$LOGDIR/build.log"
+          printf 'run=%s\nsha=%s\nref=%s\nevent=%s\n' \
+            "$GITHUB_RUN_ID" "$GITHUB_SHA" "$GITHUB_REF_NAME" "$GITHUB_EVENT_NAME" > "$LOGDIR/meta.txt"
+          cd "$LOGDIR"
+          git init -q --object-format=sha256 -b ci-logs
+          git add build.log meta.txt
+          git -c user.name="ci" -c user.email="ci@users.noreply.github.com" \
+            commit -qm "ci: build log for run ${GITHUB_RUN_ID}"
+          git push -f \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs
+          echo "日志已发布：https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/ci-logs/build.log"
 
   cache-rollover:
     name: Roll build cache generations
