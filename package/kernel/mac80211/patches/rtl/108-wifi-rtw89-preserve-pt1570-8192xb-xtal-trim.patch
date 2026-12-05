@@ -1,0 +1,34 @@
+From: lyq1996 <lyq123233@163.com>
+Subject: [PATCH] wifi: rtw89: preserve the RTL8192XB crystal trim on PT1570-H10
+
+The 2.4 GHz radio on the PT1570-H10-CT/CU uses the unit's crystal
+calibration. Keep the eFuse value through AP initialization. The
+existing factory calibration override still applies when a factory
+block is present.
+
+Signed-off-by: lyq1996 <lyq123233@163.com>
+---
+
+--- a/drivers/net/wireless/realtek/rtw89/rtw8192xb.c
++++ b/drivers/net/wireless/realtek/rtw89/rtw8192xb.c
+@@ -2,6 +2,8 @@
+ /* Copyright(c) 2019-2022  Realtek Corporation
+  */
+ 
++#include <linux/of.h>
++
+ #include "chan.h"
+ #include "coex.h"
+ #include "debug.h"
+@@ -577,7 +579,10 @@
+ 	efuse->valid = is_valid_ether_addr(efuse->addr);
+ 	rtw8192xb_efuse_parsing_tssi(rtwdev, map);
+ 
+-	if (rtw89_is_ap_fw(rtwdev))
++	/* Keep the unit's crystal calibration on this board. */
++	if (rtw89_is_ap_fw(rtwdev) &&
++	    !of_machine_is_compatible("youhua,pt1570-h10-ct-2p5g") &&
++	    !of_machine_is_compatible("youhua,pt1570-h10-cu-2p5g"))
+ 		efuse->xtal_cap = 0x7f;
+ 
+ 	cal = rtw89_factory_cal_get(rtwdev);
