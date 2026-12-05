@@ -53,6 +53,23 @@ define Device/youhua_pt1500_h01_2p5g
 endef
 TARGET_DEVICES += youhua_pt1500_h01_2p5g
 
+define Device/youhua_pt1570_h10_ct_2p5g
+  DEVICE_VENDOR := Youhua
+  DEVICE_MODEL := PT1570-H10
+  DEVICE_VARIANT := CT 2.5G
+  SUPPORTED_DEVICES += youhua,pt1570-h10-ct-2p5g
+  DEVICE_DTS := rtl9617c-pt1570-h10-ct-2p5g
+  DEVICE_PACKAGES := fitblk rtl9617c-pon-control luci-app-rtl9617c-pon luci-app-rtl9617c-qos-v2 \
+	rtl9617c-pe-offload luci-app-rtl9617c-pe luci-theme-argon \
+	kmod-gpio-button-hotplug wpad-mbedtls kmod-rtw89-8852ce kmod-rtw89-8192xbe \
+	luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn \
+	luci-i18n-package-manager-zh-cn luci-i18n-rtl9617c-pon-zh-cn \
+	luci-i18n-rtl9617c-qos-v2-zh-cn luci-i18n-rtl9617c-pe-zh-cn luci-mod-system \
+	uhttpd uhttpd-mod-ubus iperf3 ethtool ip-full tc curl htop openssl-util mtr socat \
+	conntrack-tools
+endef
+TARGET_DEVICES += youhua_pt1570_h10_ct_2p5g
+
 define Device/tianyi_tyfza1_2p5g
   DEVICE_VENDOR := Tianyi
   DEVICE_MODEL := TYFZA1
