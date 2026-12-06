@@ -61,6 +61,7 @@ define Device/youhua_pt1570_h10_ct_2p5g
   DEVICE_DTS := rtl9617c-pt1570-h10-ct-2p5g
   DEVICE_PACKAGES := fitblk rtl9617c-pon-control luci-app-rtl9617c-pon luci-app-rtl9617c-qos-v2 \
 	rtl9617c-pe-offload luci-app-rtl9617c-pe luci-theme-vantage luci-app-vantage \
+	luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-zh-cn \
 	kmod-gpio-button-hotplug wpad-mbedtls kmod-rtw89-8852ce kmod-rtw89-8192xbe \
 	luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn \
 	luci-i18n-package-manager-zh-cn luci-i18n-rtl9617c-pon-zh-cn \
