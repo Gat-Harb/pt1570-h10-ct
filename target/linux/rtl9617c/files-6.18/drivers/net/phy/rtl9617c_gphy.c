@@ -163,8 +163,17 @@ static void rtl9617c_gphy_discover_addrs(struct phy_device *phydev,
 	}
 
 	if (n < 4) {
-		u8 base = (phydev->mdio.addr >= 1 && phydev->mdio.addr <= 4) ?
-			  1 : (phydev->mdio.addr & ~0x3U);
+		/*
+		 * Anchor the assumed slot layout on the first GPHY that is
+		 * actually present instead of hard-coding MDIO 1..4. Boards
+		 * that populate only three GPHYs at MDIO 2..4 would otherwise
+		 * be shifted to 1..4, and rtl9617c_gphy_addr_to_slot() would
+		 * then hand every PHY the efuse slot of its neighbour, which
+		 * leaves the wrong calibration in place and the link dead.
+		 */
+		u8 base = n ? addrs[0] :
+			   ((phydev->mdio.addr >= 1 && phydev->mdio.addr <= 4) ?
+			    1 : (phydev->mdio.addr & ~0x3U));
 
 		for (n = 0; n < 4; n++)
 			addrs[n] = base + n;
