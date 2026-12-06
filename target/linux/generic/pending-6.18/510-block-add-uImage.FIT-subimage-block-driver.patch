@@ -129,7 +129,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
 +#define FIT_DEVICE_PREFIX	"fit"
 +
 +/* maximum number of pages used for the uImage.FIT index structure */
-+#define FIT_MAX_PAGES		1024
++#define FIT_MAX_PAGES		8192
 +
 +/* minimum free sectors to map as read-write "remainder" volume */
 +#define MIN_FREE_SECT		16
