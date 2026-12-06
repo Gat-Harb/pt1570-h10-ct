@@ -1,0 +1,23 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Point LuCI at the Vantage theme on PT1570-H10-CT.
+#
+# The theme package ships as /www/luci-static/vantage, but LuCI keeps the
+# active theme in uci (luci.main.mediaurlbase). Images built from a config
+# that previously selected luci-theme-argon can keep a stale value, which
+# makes LuCI fall back to bootstrap, so set it explicitly on first boot.
+
+[ -f /etc/config/luci ] || exit 0
+. /lib/functions.sh
+
+case "$(board_name)" in
+youhua,pt1570-h10-ct-2p5g)
+	uci -q get luci.main >/dev/null 2>&1 || uci -q set luci.main=core
+	uci -q set luci.main.mediaurlbase='/luci-static/vantage'
+	uci -q set luci.main.lang='zh_cn'
+	uci -q commit luci
+	;;
+esac
+
+exit 0

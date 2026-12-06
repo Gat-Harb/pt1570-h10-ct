@@ -142,6 +142,19 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
+      # Vantage 主题不在 immortalwrt/luci 里：从上游 monorepo 提取两个包到 package/。
+      - name: Fetch Vantage theme
+        run: |
+          rm -rf /tmp/vantage-src
+          git clone --depth 1 https://github.com/anothaDev/luci-theme-vantage.git /tmp/vantage-src
+          mkdir -p package/luci-theme-vantage package/luci-app-vantage
+          cp -a /tmp/vantage-src/luci-theme-vantage/. package/luci-theme-vantage/
+          cp -a /tmp/vantage-src/luci-app-vantage/. package/luci-app-vantage/
+          rm -rf /tmp/vantage-src
+          grep -q 'PKG_NAME:=luci-theme-vantage' package/luci-theme-vantage/Makefile
+          grep -q 'PKG_NAME:=luci-app-vantage' package/luci-app-vantage/Makefile
+          echo "Vantage theme staged: $(grep -m1 PKG_VERSION package/luci-theme-vantage/Makefile)"
+
       - name: Apply feed LuCI patches (optional)
         run: |
           if [ -x ./feeds/rtl9617c/apply-luci-patches.sh ]; then
