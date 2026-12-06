@@ -63,6 +63,24 @@ PT1570 系列需要 **U-Boot + factory.bin** 才能刷入本固件：
 sysupgrade -n /tmp/immortalwrt-rtl9617c-pt1570-h10-ct-sysupgrade-*.itb
 ```
 
+### 中文语言包（Vantage 主题）
+
+LuCI 把每个包的翻译拆成独立的 `luci-i18n-<名字>-<语言>` 包，而主题自己的两本词典
+（`vantage-theme.po` 158 条、`vantage.po` 660 条）并不在 `luci-theme-vantage` /
+`luci-app-vantage` 里。所以这两个语言包**不进镜像**，由 CI 构建成 `.apk` 随 Release
+一起发布（`luci-i18n-vantage*.apk`，`PKGARCH:=all`，与 CPU 架构无关）：
+
+```bash
+scp luci-i18n-vantage*.apk root@192.168.1.1:/tmp/
+ssh root@192.168.1.1
+apk add --allow-untrusted /tmp/luci-i18n-vantage*.apk
+```
+
+装完刷新浏览器就是全中文。注意：`sysupgrade` 会重建 rootfs，升级后需要重新装一次。
+对应源码是 `configs/pt1570-h10-ct.config` 里 `CONFIG_PACKAGE_luci-i18n-vantage*` 的 `=m`：
+只编译、不装进镜像，镜像内容因此与已知能启动的版本保持一致。
+
+
 ### 默认配置
 - **管理地址：** http://192.168.1.1
 - **用户名：** root
