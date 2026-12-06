@@ -65,8 +65,8 @@ define Device/youhua_pt1570_h10_ct_2p5g
 	luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn \
 	luci-i18n-package-manager-zh-cn luci-i18n-rtl9617c-pon-zh-cn \
 	luci-i18n-rtl9617c-qos-v2-zh-cn luci-i18n-rtl9617c-pe-zh-cn luci-mod-system \
-	uhttpd uhttpd-mod-ubus iperf3 ethtool ip-full tc curl htop openssl-util mtr socat \
-	conntrack-tools
+	uhttpd uhttpd-mod-ubus iperf3 ethtool ip-full tc curl htop openssl-util mtr-nojson socat \
+	conntrack
 endef
 TARGET_DEVICES += youhua_pt1570_h10_ct_2p5g
 
