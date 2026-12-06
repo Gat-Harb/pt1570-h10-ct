@@ -56,7 +56,7 @@ TARGET_DEVICES += youhua_pt1500_h01_2p5g
 define Device/youhua_pt1570_h10_ct_2p5g
   DEVICE_VENDOR := Youhua
   DEVICE_MODEL := PT1570-H10
-  DEVICE_VARIANT := CT 2.5G
+  DEVICE_VARIANT := CT-2.5G
   SUPPORTED_DEVICES += youhua,pt1570-h10-ct-2p5g
   DEVICE_DTS := rtl9617c-pt1570-h10-ct-2p5g
   DEVICE_PACKAGES := fitblk rtl9617c-pon-control luci-app-rtl9617c-pon luci-app-rtl9617c-qos-v2 \

@@ -202,12 +202,27 @@ jobs:
         run: |
           set -o pipefail
           [ -x staging_dir/host/bin/ccache ] && staging_dir/host/bin/ccache -z || true
-          make -j"$(nproc)" 2>&1 | tee build.log || {
-            echo "=== 构建失败，从 build.log 提取的错误上下文 ===" >&2
-            grep -nE "Error [0-9]+|error:|No rule to make target|is missing|No space left|undefined reference|\*\*\*" \
-              build.log | tail -80 >&2 || true
-            echo "=== build.log 末尾 250 行 ===" >&2
-            tail -250 build.log >&2
+          # V=s：OpenWrt 默认简洁输出会把失败原因吞掉，这里打开完整命令与报错
+          make -j"$(nproc)" V=s 2>&1 | tee build.log || {
+            {
+              echo "=== 提取的错误行 ==="
+              grep -nE "Error [0-9]+|error:|\*\*\*|No rule to make target|is missing|No space left|undefined reference|Cannot|failed" \
+                build.log | tail -120 || true
+              echo
+              echo "=== build.log 末尾 300 行 ==="
+              tail -300 build.log
+              echo
+              echo "=== bin 目录结构 ==="
+              find bin -maxdepth 4 2>/dev/null | head -80 || true
+              echo
+              echo "=== 关键 .config 行 ==="
+              grep -E "^CONFIG_TARGET_(rtl9617c|MULTI|PER_DEVICE|DEVICE_)|^CONFIG_PACKAGE_(wpad|rtl9617c|kmod-rtw89|luci-theme-argon|fitblk)" \
+                .config 2>/dev/null | head -40 || true
+              echo
+              echo "=== logs/ 明细（BUILD_LOG） ==="
+              find logs -name '*.txt' 2>/dev/null | head -40 || true
+            } > ci-diag.txt 2>&1
+            cat ci-diag.txt >&2
             exit 1
           }
 
@@ -300,12 +315,15 @@ jobs:
           fi
           LOGDIR="$RUNNER_TEMP/ci-logs"
           rm -rf "$LOGDIR" && mkdir -p "$LOGDIR"
-          tail -c 2000000 build.log > "$LOGDIR/build.log"
           printf 'run=%s\nsha=%s\nref=%s\nevent=%s\n' \
             "$GITHUB_RUN_ID" "$GITHUB_SHA" "$GITHUB_REF_NAME" "$GITHUB_EVENT_NAME" > "$LOGDIR/meta.txt"
+          cp build.log "$LOGDIR/" 2>/dev/null || true
+          cp ci-diag.txt "$LOGDIR/" 2>/dev/null || true
+          tar czf "$LOGDIR/logs.tar.gz" logs 2>/dev/null || true
+          cp .config "$LOGDIR/config.txt" 2>/dev/null || true
           cd "$LOGDIR"
           git init -q --object-format=sha256 -b ci-logs
-          git add build.log meta.txt
+          git add -A
           git -c user.name="ci" -c user.email="ci@users.noreply.github.com" \
             commit -qm "ci: build log for run ${GITHUB_RUN_ID}"
           git push -f \
