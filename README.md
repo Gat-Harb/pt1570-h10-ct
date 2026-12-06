@@ -67,19 +67,31 @@ sysupgrade -n /tmp/immortalwrt-rtl9617c-pt1570-h10-ct-sysupgrade-*.itb
 
 LuCI 把每个包的翻译拆成独立的 `luci-i18n-<名字>-<语言>` 包，而主题自己的两本词典
 （`vantage-theme.po` 158 条、`vantage.po` 660 条）并不在 `luci-theme-vantage` /
-`luci-app-vantage` 里。所以这两个语言包**不进镜像**，由 CI 构建成 `.apk` 随 Release
-一起发布（`luci-i18n-vantage*.apk`，`PKGARCH:=all`，与 CPU 架构无关）：
+`luci-app-vantage` 里。所以这两个语言包**不进镜像**（装进去会改变 rootfs 尺寸），
+由 CI 在编译完成后单独构建，随 Release 一起发布。两种装法，效果完全相同：
 
+**A. 有 `.apk` 时（优先）**
 ```bash
 scp luci-i18n-vantage*.apk root@192.168.1.1:/tmp/
 ssh root@192.168.1.1
 apk add --allow-untrusted /tmp/luci-i18n-vantage*.apk
 ```
 
-装完刷新浏览器就是全中文。注意：`sysupgrade` 会重建 rootfs，升级后需要重新装一次。
-对应源码是 `configs/pt1570-h10-ct.config` 里 `CONFIG_PACKAGE_luci-i18n-vantage*` 的 `=m`：
-只编译、不装进镜像，镜像内容因此与已知能启动的版本保持一致。
+**B. 只有 `.lmo` 时（`.apk` 里装的就是这两个文件）**
+```bash
+scp vantage.zh-cn.lmo vantage-theme.zh-cn.lmo root@192.168.1.1:/tmp/
+ssh root@192.168.1.1
+cp /tmp/vantage.zh-cn.lmo /tmp/vantage-theme.zh-cn.lmo /usr/lib/lua/luci/i18n/
+```
 
+装完刷新浏览器就是全中文。两种方式都写在可写的 overlay 上，重启后仍然有效；
+但 `sysupgrade` 会重建 rootfs，升级后需要重装一次。
+
+语言包由 workflow 的 “Build Vantage zh-cn language packs” 步骤生成：
+luci.mk 把它们定义成 `HIDDEN:=1` 的隐藏包，`make defconfig` 会丢掉
+`CONFIG_PACKAGE_...=m`（run #13 实测），所以用
+`make package/luci-theme-vantage/install` 显式构建；找不到 `.apk` 时回退到用
+host 的 `po2lmo` 直接从 `.po` 生成 `.lmo`。
 
 ### 默认配置
 - **管理地址：** http://192.168.1.1
